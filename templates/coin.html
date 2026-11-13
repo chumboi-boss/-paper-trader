@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+{% block title %}{{ name }} – Paper Trader{% endblock %}
+{% block content %}
+
+<div class="coin-head">
+    <div>
+        <h1>{{ name }} <small>{{ symbol[:-4] }}/USDT</small></h1>
+        <div class="big-price" data-price="{{ symbol }}">{{ (info.price|price) if info else "—" }}</div>
+        {% if info %}
+            <span data-change="{{ symbol }}" class="{{ 'green' if info.change_24h >= 0 else 'red' }}">
+                {{ "{:+.2f}".format(info.change_24h) }}%
+            </span>
+            <span class="muted">24h</span>
+        {% endif %}
+    </div>
+    <select onchange="location.href='/coin/' + this.value">
+        {% for s, n in symbols.items() %}
+            <option value="{{ s }}" {{ 'selected' if s == symbol else '' }}>{{ n }} ({{ s[:-4] }})</option>
+        {% endfor %}
+    </select>
+</div>
+
+<div class="coin-layout">
+    <div class="card">
+        <div class="tabs">
+            {% for i in intervals %}
+                <button type="button" data-interval="{{ i }}" class="{{ 'active' if i == '1h' else '' }}">{{ i }}</button>
+            {% endfor %}
+        </div>
+        <div id="chart"></div>
+    </div>
+
+    <div class="card trade-box">
+        <h2>Trade {{ symbol[:-4] }}</h2>
+        {% if session.get('user_id') %}
+            <p class="muted">
+                Cash: <b>{{ cash|money }}</b><br>
+                You own: <b>{{ "{:.8f}".format(held) }} {{ symbol[:-4] }}</b>
+            </p>
+            <form method="post" action="{{ url_for('trade') }}">
+                <input type="hidden" name="symbol" value="{{ symbol }}">
+                <label class="muted">Quantity</label>
+                <input type="number" name="quantity" id="qty" step="any" min="0" placeholder="e.g. 0.01" required>
+                <div class="estimate" id="estimate">Estimated total: $0.00</div>
+                <div class="btn-row">
+                    <button type="submit" name="side" value="buy" class="buy">Buy</button>
+                    <button type="submit" name="side" value="sell" class="sell">Sell</button>
+                </div>
+            </form>
+        {% else %}
+            <p class="muted">Log in to trade with $10,000 of virtual money.</p>
+            <div class="btn-row">
+                <a class="btn btn-primary" href="{{ url_for('login') }}">Log in</a>
+                <a class="btn btn-outline" href="{{ url_for('register') }}">Sign up</a>
+            </div>
+        {% endif %}
+    </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
+<script>
+    const SYMBOL = {{ symbol|tojson }};
+    window.latestPrices = {{ prices|tojson }};
+
+    // ----- Chart -----
+      const chart = LightweightCharts.createChart(chartBox, {
+        width: chartBox.clientWidth,
+        height: 420,
+        layout: { background: { color: "#ffffff" }, textColor: "#64748b" },
+        grid: { vertLines: { color: "#eef2f9" }, horzLines: { color: "#eef2f9" } },
+        rightPriceScale: { borderColor: "#dbe5f5" },
+        timeScale: { borderColor: "#dbe5f5", timeVisible: true, secondsVisible: false },
+    });
+    const series = chart.addCandlestickSeries({
+        upColor: "#16a34a", downColor: "#dc2626",
+        borderUpColor: "#16a34a", borderDownColor: "#dc2626",
+        wickUpColor: "#16a34a", wickDownColor: "#dc2626",
+    });
+    let lastCandle = null;
+
+    async function loadChart(interval) {
+        try {
+            const response = await fetch("/api/klines/" + SYMBOL + "?interval=" + interval);
+            const data = await response.json();
+            series.setData(data);
+            chart.timeScale().fitContent();
+            lastCandle = data.length ? Object.assign({}, data[data.length - 1]) : null;
+        } catch (error) {
+            console.log("Could not load chart", error);
+        }
+    }
+
+    document.querySelectorAll(".tabs button").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+            document.querySelectorAll(".tabs button").forEach(function (b) { b.classList.remove("active"); });
+            btn.classList.add("active");
+            loadChart(btn.dataset.interval);
+        });
+    });
+
+    window.addEventListener("resize", function () {
+        chart.applyOptions({ width: chartBox.clientWidth });
+    });
+
+    loadChart("1h");
+
+    // ----- Trade estimate -----
+    const qtyInput = document.getElementById("qty");
+    const estimate = document.getElementById("estimate");
+
+    function updateEstimate() {
+        if (!qtyInput) return;
+        const q = parseFloat(qtyInput.value) || 0;
+        const info = window.latestPrices[SYMBOL];
+        const p = info ? info.price : 0;
+        estimate.textContent = "Estimated total: $" + (q * p).toLocaleString(undefined, {
+            minimumFractionDigits: 2, maximumFractionDigits: 2
+        });
+    }
+    if (qtyInput) qtyInput.addEventListener("input", updateEstimate);
+
+    // Called by base.html every time new prices arrive (every 5 seconds)
+    function onPrices(data) {
+        updateEstimate();
+        const c = data[SYMBOL];
+        if (c && lastCandle) {
+            lastCandle.close = c.price;
+            lastCandle.high = Math.max(lastCandle.high, c.price);
+            lastCandle.low = Math.min(lastCandle.low, c.price);
+            series.update(lastCandle);
+        }
+    }
+</script>
+{% endblock %}

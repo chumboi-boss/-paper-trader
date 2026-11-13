@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% block content %}
+
+<div class="card">
+    <div class="stats">
+        <div class="stat">
+            <div class="label">Total value</div>
+            <div class="value">${{ "{:,.2f}".format(portfolio.equity) }}</div>
+        </div>
+        <div class="stat">
+            <div class="label">Cash</div>
+            <div class="value">${{ "{:,.2f}".format(portfolio.cash) }}</div>
+        </div>
+        <div class="stat">
+            <div class="label">Profit / Loss</div>
+            <div class="value {{ 'green' if portfolio.profit >= 0 else 'red' }}">
+                {{ "{:+,.2f}".format(portfolio.profit) }}
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <h2>Trade</h2>
+    <form method="post" action="{{ url_for('trade') }}" class="trade-form">
+        <select name="symbol">
+            {% for symbol, name in symbols.items() %}
+                <option value="{{ symbol }}">{{ name }} ({{ symbol[:-4] }})</option>
+            {% endfor %}
+        </select>
+        <input type="number" name="quantity" step="any" min="0" placeholder="Quantity (e.g. 0.01)" required>
+        <button type="submit" name="side" value="buy" class="buy">Buy</button>
+        <button type="submit" name="side" value="sell" class="sell">Sell</button>
+    </form>
+</div>
+
+<div class="card">
+    <h2>Live market <small style="color:#8b95a1">(updates every 5 seconds)</small></h2>
+    <table>
+        <tr><th>Coin</th><th>Price (USD)</th><th>24h change</th></tr>
+        {% for symbol, coin in prices.items() %}
+        <tr>
+            <td>{{ coin.name }} ({{ symbol[:-4] }})</td>
+            <td id="price-{{ symbol }}">${{ "{:,.4f}".format(coin.price) }}</td>
+            <td id="chg-{{ symbol }}" class="{{ 'green' if coin.change_24h >= 0 else 'red' }}">
+                {{ "{:+.2f}".format(coin.change_24h) }}%
+            </td>
+        </tr>
+        {% endfor %}
+    </table>
+    {% if not prices %}
+        <p class="red">Could not load prices. Check your internet connection.</p>
+    {% endif %}
+</div>
+
+<div class="card">
+    <h2>Your holdings</h2>
+    {% if portfolio.holdings %}
+    <table>
+        <tr><th>Coin</th><th>Quantity</th><th>Price</th><th>Value</th></tr>
+        {% for h in portfolio.holdings %}
+        <tr>
+            <td>{{ h.name }}</td>
+            <td>{{ "{:.8f}".format(h.quantity) }}</td>
+            <td>${{ "{:,.4f}".format(h.price) }}</td>
+            <td>${{ "{:,.2f}".format(h.value) }}</td>
+        </tr>
+        {% endfor %}
+    </table>
+    {% else %}
+        <p>You don't own any coins yet. Place your first buy above.</p>
+    {% endif %}
+</div>
+
+<div class="card">
+    <h2>Trade history</h2>
+    {% if trades %}
+    <table>
+        <tr><th>Time</th><th>Coin</th><th>Side</th><th>Quantity</th><th>Price</th><th>Total</th></tr>
+        {% for t in trades %}
+        <tr>
+            <td>{{ t.created_at }}</td>
+            <td>{{ t.symbol[:-4] }}</td>
+            <td class="{{ 'green' if t.side == 'buy' else 'red' }}">{{ t.side.upper() }}</td>
+            <td>{{ "{:.8f}".format(t.quantity) }}</td>
+            <td>${{ "{:,.4f}".format(t.price) }}</td>
+            <td>${{ "{:,.2f}".format(t.total) }}</td>
+        </tr>
+        {% endfor %}
+    </table>
+    {% else %}
+        <p>No trades yet.</p>
+    {% endif %}
+</div>
+
+<script>
+    async function refreshPrices() {
+        try {
+            const response = await fetch("/api/prices");
+            const data = await response.json();
+            for (const symbol in data) {
+                const priceCell = document.getElementById("price-" + symbol);
+                const changeCell = document.getElementById("chg-" + symbol);
+                if (!priceCell) continue;
+                priceCell.textContent = "$" + data[symbol].price.toLocaleString(undefined, {
+                    minimumFractionDigits: 2, maximumFractionDigits: 4
+                });
+                const change = data[symbol].change_24h;
+                changeCell.textContent = (change >= 0 ? "+" : "") + change.toFixed(2) + "%";
+                changeCell.className = change >= 0 ? "green" : "red";
+            }
+        } catch (error) {
+            console.log("Price refresh failed", error);
+        }
+    }
+    setInterval(refreshPrices, 5000);
+</script>
+
+{% endblock %}

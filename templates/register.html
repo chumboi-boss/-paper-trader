@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Sign up – Paper Trader{% endblock %}
+{% block content %}
+<div class="card form-box">
+    <h2>Create account</h2>
+    <p class="muted">You start with $10,000 of virtual cash. We'll email you a code to verify your address.</p>
+    <form method="post">
+        <input type="text" name="username" placeholder="Username (3-20 letters, numbers, _)" value="{{ username }}" required>
+        <input type="email" name="email" placeholder="Email address" value="{{ email }}" required>
+        <input type="password" name="password" placeholder="Password (8+ characters)" required>
+        <input type="password" name="confirm" placeholder="Confirm password" required>
+        <button type="submit">Create account</button>
+    </form>
+    <p>Already registered? <a href="{{ url_for('login') }}">Log in</a></p>
+</div>
+{% endblock %}

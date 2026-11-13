@@ -1,0 +1,175 @@
+{% extends "base.html" %}
+{% block title %}Portfolio – Paper Trader{% endblock %}
+{% block content %}
+
+<style>
+   <style>
+    .portfolio-grid { display: grid; grid-template-columns: 1fr 1.6fr; gap: 20px; margin-bottom: 20px; }
+    .portfolio-grid .card { margin-bottom: 0; }
+    .donut-row { display: flex; gap: 24px; align-items: center; flex-wrap: wrap; }
+    .donut { width: 190px; height: 190px; border-radius: 50%; position: relative; flex-shrink: 0; }
+    .donut-hole { position: absolute; top: 28px; left: 28px; right: 28px; bottom: 28px; border-radius: 50%;
+                  background: var(--card); display: flex; flex-direction: column;
+                  align-items: center; justify-content: center; }
+    .donut-hole b { font-size: 16px; }
+    .legend { list-style: none; padding: 0; margin: 0; flex: 1; min-width: 150px; }
+    .legend li { display: flex; align-items: center; gap: 8px; padding: 6px 0; font-size: 14px; }
+    .legend .dot { width: 12px; height: 12px; border-radius: 3px; flex-shrink: 0; }
+    .legend .pct { margin-left: auto; color: var(--muted); }
+    #equity-chart { width: 100%; height: 260px; }
+    @media (max-width: 800px) { .portfolio-grid { grid-template-columns: 1fr; } }
+</style>
+
+<div class="card">
+    <div class="stats">
+        <div class="stat">
+            <div class="label">Total value</div>
+            <div class="value">{{ portfolio.equity|money }}</div>
+        </div>
+        <div class="stat">
+            <div class="label">Cash</div>
+            <div class="value">{{ portfolio.cash|money }}</div>
+        </div>
+        <div class="stat">
+            <div class="label">Coins value</div>
+            <div class="value">{{ portfolio.holdings_value|money }}</div>
+        </div>
+        <div class="stat">
+            <div class="label">Total profit / loss</div>
+            <div class="value {{ 'green' if portfolio.profit >= 0 else 'red' }}">
+                {{ "{:+,.2f}".format(portfolio.profit) }}
+            </div>
+        </div>
+    </div>
+    <div class="stats" style="margin-top: 18px;">
+        <div class="stat">
+            <div class="label">Unrealized P/L (coins you still hold)</div>
+            <div class="value {{ 'green' if portfolio.unrealized >= 0 else 'red' }}">
+                {{ "{:+,.2f}".format(portfolio.unrealized) }}
+            </div>
+        </div>
+        <div class="stat">
+            <div class="label">Realized P/L (coins you sold)</div>
+            <div class="value {{ 'green' if portfolio.realized >= 0 else 'red' }}">
+                {{ "{:+,.2f}".format(portfolio.realized) }}
+            </div>
+                    <div class="stat">
+            <div class="label">In auto-trading bots</div>
+            <div class="value">{{ portfolio.bots_value|money }}</div>
+        </div>
+        </div>
+    </div>
+</div>
+
+<div class="portfolio-grid">
+    <div class="card">
+        <h2>Allocation</h2>
+        {% if portfolio.allocation %}
+        <div class="donut-row">
+            <div class="donut" style="background: {{ portfolio.gradient }};">
+                <div class="donut-hole">
+                    <span class="muted">Total</span>
+                    <b>{{ portfolio.equity|money }}</b>
+                </div>
+            </div>
+            <ul class="legend">
+                {% for item in portfolio.allocation %}
+                <li>
+                    <span class="dot" style="background: {{ item.color }};"></span>
+                    {{ item.label }}
+                    <span class="pct">{{ "{:.1f}".format(item.percent) }}%</span>
+                </li>
+                {% endfor %}
+            </ul>
+        </div>
+        {% else %}
+            <p class="muted">Nothing to show yet.</p>
+        {% endif %}
+    </div>
+
+    <div class="card">
+        <h2>Account value over time</h2>
+        <div id="equity-chart"></div>
+        <p class="muted" id="equity-note" style="display:none;"></p>
+    </div>
+</div>
+
+<div class="card">
+    <h2>Your holdings</h2>
+    {% if portfolio.holdings %}
+    <div class="table-wrap">
+        <table>
+            <tr>
+                <th>Coin</th><th>Quantity</th><th>Avg buy price</th><th>Current price</th>
+                <th>Value</th><th>Profit / Loss</th><th>%</th><th></th>
+            </tr>
+            {% for h in portfolio.holdings %}
+            <tr>
+                <td><a href="{{ url_for('coin', symbol=h.symbol) }}"><b>{{ h.name }}</b></a>
+                    <span class="muted">{{ h.symbol[:-4] }}</span></td>
+                <td>{{ "{:.8f}".format(h.quantity) }}</td>
+                <td>{{ h.avg_price|price }}</td>
+                <td data-price="{{ h.symbol }}">{{ h.price|price }}</td>
+                <td>{{ h.value|money }}</td>
+                <td class="{{ 'green' if h.pnl >= 0 else 'red' }}">{{ "{:+,.2f}".format(h.pnl) }}</td>
+                <td class="{{ 'green' if h.pnl_pct >= 0 else 'red' }}">{{ "{:+.2f}".format(h.pnl_pct) }}%</td>
+                <td><a class="btn btn-outline btn-small" href="{{ url_for('coin', symbol=h.symbol) }}">Trade</a></td>
+            </tr>
+            {% endfor %}
+        </table>
+    </div>
+    {% else %}
+        <p class="muted">You don't own any coins yet.</p>
+        <a class="btn btn-primary" href="{{ url_for('markets') }}">Browse markets</a>
+    {% endif %}
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<!-- Use the SAME script line that works in your coin.html (jsdelivr or your static file) -->
+<script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
+<script>
+    const START_BALANCE = {{ start_balance|tojson }};
+    const box = document.getElementById("equity-chart");
+    const note = document.getElementById("equity-note");
+
+    if (typeof LightweightCharts === "undefined") {
+        note.style.display = "block";
+        note.textContent = "The chart library did not load. Use the same script line as in coin.html.";
+    } else {
+        const chart = LightweightCharts.createChart(box, {
+            width: box.clientWidth,
+            height: 260,
+            layout: { background: { color: "#ffffff" }, textColor: "#64748b" },
+            grid: { vertLines: { color: "#eef2f9" }, horzLines: { color: "#eef2f9" } },
+            rightPriceScale: { borderColor: "#dbe5f5" },
+            timeScale: { borderColor: "#dbe5f5", timeVisible: true, secondsVisible: false },
+        });
+        const line = chart.addAreaSeries({
+            lineColor: "#1d6bf3",
+            topColor: "rgba(29, 107, 243, 0.25)",
+            bottomColor: "rgba(29, 107, 243, 0.02)",
+        });
+        line.createPriceLine({
+            price: START_BALANCE, color: "#64748b", lineStyle: 2, lineWidth: 1,
+            axisLabelVisible: true, title: "Start",
+        });
+        window.addEventListener("resize", function () {
+            chart.applyOptions({ width: box.clientWidth });
+        });
+
+        fetch("/api/equity-history")
+            .then(function (r) { return r.json(); })
+            .then(function (data) {
+                line.setData(data);
+                chart.timeScale().fitContent();
+                if (data.length < 2) {
+                    note.style.display = "block";
+                    note.textContent = "This chart fills in as you trade and visit this page. Check back after a few trades.";
+                }
+            })
+            .catch(function (error) { console.log("Could not load equity history", error); });
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}History – Paper Trader{% endblock %}
+{% block content %}
+
+<div class="card">
+    <h2>Trade history <small class="muted">(last 100 trades)</small></h2>
+    {% if trades %}
+    <div class="table-wrap">
+        <table>
+            <tr><th>Time</th><th>Coin</th><th>Side</th><th>Quantity</th><th>Price</th><th>Total</th><th>By</th></tr>
+            {% for t in trades %}
+            <tr>
+                <td>{{ t.created_at }}</td>
+                <td><a href="{{ url_for('coin', symbol=t.symbol) }}">{{ t.symbol[:-4] }}</a></td>
+                <td class="{{ 'green' if t.side == 'buy' else 'red' }}">{{ t.side.upper() }}</td>
+                <td>{{ "{:.8f}".format(t.quantity) }}</td>
+                <td>{{ t.price|price }}</td>
+                <td>{{ t.total|money }}</td>
+                {% if t.source == 'bot' or t.source == 'autobot' %}🤖 Bot{% else %}You{% endif %}
+            </tr>
+            {% endfor %}
+        </table>
+    </div>
+    {% else %}
+        <p class="muted">No trades yet.</p>
+        <a class="btn btn-primary" href="{{ url_for('markets') }}">Make your first trade</a>
+    {% endif %}
+</div>
+
+{% endblock %}

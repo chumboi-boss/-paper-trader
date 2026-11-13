@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#1d6bf3">
+    <title>{% block title %}Paper Trader{% endblock %}</title>
+    <style>
+        :root {
+            --bg: #f4f8ff;
+            --card: #ffffff;
+            --border: #dbe5f5;
+            --text: #0f1f3d;
+            --muted: #64748b;
+            --blue: #1d6bf3;
+            --blue-dark: #1250c4;
+            --blue-light: #e8f0fe;
+            --green: #16a34a;
+            --red: #dc2626;
+        }
+        * { box-sizing: border-box; }
+        body { margin: 0; font-family: Arial, sans-serif; background: var(--bg); color: var(--text); }
+        a { color: var(--blue); text-decoration: none; }
+
+        /* Top bar */
+        nav { display: flex; justify-content: space-between; align-items: center;
+              padding: 12px 24px; background: var(--blue-dark);
+              box-shadow: 0 2px 8px rgba(18, 80, 196, 0.25); }
+        nav a.brand { font-weight: bold; font-size: 19px; color: #ffffff; }
+        .menu-btn { background: transparent; color: #ffffff; font-size: 26px; line-height: 1;
+                    padding: 6px 14px; border: 1px solid rgba(255, 255, 255, 0.4); border-radius: 8px; }
+        .menu-btn:hover { background: rgba(255, 255, 255, 0.15); }
+
+        /* Slide-out menu */
+        .overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(15, 31, 61, 0.45);
+                   opacity: 0; pointer-events: none; transition: opacity 0.25s; z-index: 90; }
+        .overlay.open { opacity: 1; pointer-events: auto; }
+        .drawer { position: fixed; top: 0; right: 0; height: 100%; width: 290px; max-width: 85vw;
+                  background: #ffffff; z-index: 100; transform: translateX(100%); visibility: hidden;
+                  transition: transform 0.25s, visibility 0.25s; box-shadow: -4px 0 20px rgba(15, 31, 61, 0.2);
+                  display: flex; flex-direction: column; overflow-y: auto; }
+        .drawer.open { transform: translateX(0); visibility: visible; }
+        .drawer-head { display: flex; align-items: center; gap: 12px; padding: 18px 20px;
+                       background: var(--blue-dark); color: #ffffff; }
+        .drawer-sub { font-size: 13px; color: rgba(255, 255, 255, 0.8); margin-top: 2px; }
+        .avatar-sm { width: 42px; height: 42px; border-radius: 50%; background: #ffffff; color: var(--blue-dark);
+                     display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 18px; }
+        .close-btn { margin-left: auto; background: transparent; color: #ffffff; font-size: 20px;
+                     padding: 6px 10px; border: none; }
+        .close-btn:hover { background: rgba(255, 255, 255, 0.15); }
+        .drawer-links a { display: block; padding: 15px 22px; color: var(--text); font-size: 16px;
+                          border-bottom: 1px solid var(--border); }
+        .drawer-links a:hover { background: var(--blue-light); }
+        .drawer-links a.active { background: var(--blue-light); color: var(--blue-dark); font-weight: bold; }
+        .drawer-links a.logout { color: var(--red); }
+
+        .container { max-width: 1100px; margin: 24px auto; padding: 0 16px; }
+        .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+                padding: 18px; margin-bottom: 20px; box-shadow: 0 1px 4px rgba(15, 31, 61, 0.05); }
+        h1 { margin: 0 0 8px 0; }
+        h2 { margin-top: 0; font-size: 18px; }
+        .muted { color: var(--muted); font-size: 14px; }
+        .green { color: var(--green); }
+        .red { color: var(--red); }
+        .gold { color: #bcd8ff; }
+
+        /* Tables */
+        table { width: 100%; border-collapse: collapse; }
+        th, td { text-align: left; padding: 12px 8px; border-bottom: 1px solid var(--border); font-size: 14px; }
+        th { color: var(--muted); font-weight: normal; }
+        tr:last-child td { border-bottom: none; }
+        .table-wrap { overflow-x: auto; }
+
+        /* Forms and buttons */
+        input, select, button { padding: 10px; border-radius: 6px; border: 1px solid var(--border);
+                                background: #ffffff; color: var(--text); font-size: 14px; }
+        input:focus, select:focus { outline: none; border-color: var(--blue); }
+        button { background: var(--blue); color: #ffffff; border: none; cursor: pointer; font-weight: bold; }
+        button:hover { background: var(--blue-dark); }
+        button.buy { background: var(--green); color: #ffffff; }
+        button.sell { background: var(--red); color: #ffffff; }
+        .btn { display: inline-block; padding: 12px 22px; border-radius: 8px; font-weight: bold; }
+        .btn-primary { background: var(--blue); color: #ffffff; }
+        .btn-primary:hover { background: var(--blue-dark); }
+        .btn-outline { border: 1px solid var(--blue); color: var(--blue); background: transparent; }
+        .btn-outline:hover { background: var(--blue-light); }
+        .btn-small { padding: 6px 12px; font-size: 13px; border-radius: 6px; }
+        .form-box { max-width: 380px; margin: 60px auto; }
+        .form-box input { width: 100%; margin-bottom: 12px; }
+        .form-box button { width: 100%; }
+
+        /* Messages */
+        .banner { background: #fff6e0; border: 1px solid #f0b90b; color: #6b4a00;
+                  padding: 12px; border-radius: 6px; margin-bottom: 16px; }
+        .banner a { font-weight: bold; color: var(--blue-dark); }
+        .flash { padding: 12px; border-radius: 6px; margin-bottom: 16px; }
+        .flash.error { background: #fdecec; border: 1px solid var(--red); color: #8a1c1c; }
+        .flash.success { background: #e8f8ee; border: 1px solid var(--green); color: #14532d; }
+
+        /* Home page */
+        .hero { text-align: center; padding: 60px 20px; margin-bottom: 20px; border-radius: 14px;
+                background: linear-gradient(135deg, #1d6bf3 0%, #0b3fa8 100%); color: #ffffff; }
+        .hero h1 { font-size: 40px; line-height: 1.2; }
+        .hero p { color: rgba(255, 255, 255, 0.88); font-size: 18px; max-width: 620px; margin: 14px auto 28px auto; }
+        .hero-buttons { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
+        .hero .btn-primary { background: #ffffff; color: var(--blue-dark); }
+        .hero .btn-primary:hover { background: var(--blue-light); }
+        .hero .btn-outline { border-color: #ffffff; color: #ffffff; }
+        .hero .btn-outline:hover { background: rgba(255, 255, 255, 0.15); }
+        .ticker { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px;
+                  margin-bottom: 20px; }
+        .tick { background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+                padding: 16px; color: var(--text); }
+        .tick:hover { border-color: var(--blue); }
+        .tick .sym { color: var(--muted); font-size: 13px; }
+        .tick .p { font-size: 20px; font-weight: bold; margin: 6px 0 2px 0; }
+        .grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 16px; }
+        .grid3 .card { margin-bottom: 0; }
+        .section-title { margin: 34px 0 14px 0; font-size: 22px; }
+
+        /* Stats */
+        .stats { display: flex; gap: 20px; flex-wrap: wrap; }
+        .stat { flex: 1; min-width: 160px; }
+        .stat .label { color: var(--muted); font-size: 13px; }
+        .stat .value { font-size: 24px; font-weight: bold; margin-top: 4px; }
+
+        /* Coin page */
+        .coin-head { display: flex; justify-content: space-between; align-items: flex-start;
+                     flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
+        .coin-head small { color: var(--muted); font-size: 16px; font-weight: normal; }
+        .big-price { font-size: 30px; font-weight: bold; }
+        .coin-layout { display: grid; grid-template-columns: 1fr 320px; gap: 20px; align-items: start; }
+        .coin-layout .card { margin-bottom: 0; }
+        .tabs { display: flex; gap: 8px; margin-bottom: 12px; }
+        .tabs button { background: transparent; color: var(--muted); border: 1px solid var(--border); }
+        .tabs button:hover { background: var(--blue-light); }
+        .tabs button.active { background: var(--blue); color: #ffffff; border-color: var(--blue); }
+        #chart { width: 100%; height: 420px; }
+        .trade-box input { width: 100%; margin: 6px 0 10px 0; }
+        .estimate { color: var(--muted); font-size: 14px; margin-bottom: 14px; }
+        .btn-row { display: flex; gap: 10px; }
+        .btn-row button { flex: 1; padding: 12px; }
+
+        footer { text-align: center; color: var(--muted); font-size: 13px; padding: 30px 16px; }
+
+        @media (max-width: 800px) {
+            .coin-layout { grid-template-columns: 1fr; }
+            .hero h1 { font-size: 28px; }
+        }
+    </style>
+</head>
+<body>
+    <nav>
+        <a href="{{ url_for('index') }}" class="brand">📈 Paper Trader</a>
+        <button type="button" class="menu-btn" id="menuBtn" aria-label="Open menu">☰</button>
+    </nav>
+
+    <div class="overlay" id="overlay"></div>
+    <aside class="drawer" id="drawer">
+        <div class="drawer-head">
+            {% if session.get('user_id') %}
+                <div class="avatar-sm">{{ session['username'][0]|upper }}</div>
+                <div>
+                    <b>{{ session['username'] }}</b>
+                    <div class="drawer-sub">
+                        {% if current_user and current_user.email_verified %}✔ Email verified{% else %}Email not verified{% endif %}
+                    </div>
+                </div>
+            {% else %}
+                <b>Welcome 👋</b>
+            {% endif %}
+            <button type="button" class="close-btn" id="closeBtn" aria-label="Close menu">✕</button>
+        </div>
+        <div class="drawer-links">
+            <a href="{{ url_for('index') }}" class="{{ 'active' if request.endpoint == 'index' else '' }}">🏠 Home</a>
+            <a href="{{ url_for('markets') }}" class="{{ 'active' if request.endpoint == 'markets' else '' }}">📈 Markets</a>
+            <a href="{{ url_for('coin', symbol='BTCUSDT') }}" class="{{ 'active' if request.endpoint == 'coin' else '' }}">💱 Trade</a>
+            {% if session.get('user_id') %}
+                <a href="{{ url_for('portfolio') }}" class="{{ 'active' if request.endpoint == 'portfolio' else '' }}">📊 Dashboard</a>
+                <a href="{{ url_for('history') }}" class="{{ 'active' if request.endpoint == 'history' else '' }}">🧾 History</a>
+                            <a href="{{ url_for('bots_page') }}" class="{{ 'active' if request.endpoint in ['bots_page', 'bots_backtest'] else '' }}">🤖 Auto trading</a>
+                            <a href="{{ url_for('scanner_page') }}" class="{{ 'active' if request.endpoint == 'scanner_page' else '' }}">🔍 Market scanner</a>
+                <a href="{{ url_for('profile') }}" class="{{ 'active' if request.endpoint == 'profile' else '' }}">👤 Profile</a>
+                {% if current_user and current_user.email and not current_user.email_verified %}
+                    <a href="{{ url_for('verify') }}" class="{{ 'active' if request.endpoint == 'verify' else '' }}">✉️ Verify email</a>
+                {% endif %}
+                <a href="{{ url_for('logout') }}" class="logout">🚪 Log out</a>
+            {% else %}
+                <a href="{{ url_for('login') }}" class="{{ 'active' if request.endpoint == 'login' else '' }}">🔑 Log in</a>
+                <a href="{{ url_for('register') }}" class="{{ 'active' if request.endpoint == 'register' else '' }}">✨ Sign up</a>
+            {% endif %}
+        </div>
+    </aside>
+
+    <div class="container">
+        {% if current_user and not current_user.email_verified %}
+            <div class="banner">
+                {% if current_user.email %}
+                    Please verify your email to start trading. <a href="{{ url_for('verify') }}">Enter your code</a>
+                {% else %}
+                    Add your email address to verify your account and start trading. <a href="{{ url_for('profile') }}">Go to your profile</a>
+                {% endif %}
+            </div>
+        {% endif %}
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% for category, message in messages %}
+                <div class="flash {{ category }}">{{ message }}</div>
+            {% endfor %}
+        {% endwith %}
+
+        {% block content %}{% endblock %}
+    </div>
+
+    <footer>Paper Trader · Practice trading with virtual money. No real money is used.</footer>
+
+    <script>
+        // ----- Slide-out menu -----
+        const menuBtn = document.getElementById("menuBtn");
+        const closeBtn = document.getElementById("closeBtn");
+        const drawer = document.getElementById("drawer");
+        const overlay = document.getElementById("overlay");
+
+        function openMenu() {
+            drawer.classList.add("open");
+            overlay.classList.add("open");
+        }
+        function closeMenu() {
+            drawer.classList.remove("open");
+            overlay.classList.remove("open");
+        }
+        menuBtn.addEventListener("click", openMenu);
+        closeBtn.addEventListener("click", closeMenu);
+        overlay.addEventListener("click", closeMenu);
+        document.addEventListener("keydown", function (event) {
+            if (event.key === "Escape") closeMenu();
+        });
+
+        // ----- Live prices -----
+        // Shared by every page: formats prices and refreshes any element
+        // that has data-price="SYMBOL" or data-change="SYMBOL"
+        function formatPrice(v) {
+            if (v >= 100) return "$" + v.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+            if (v >= 1) return "$" + v.toFixed(4);
+            return "$" + v.toFixed(6);
+        }
+
+        async function refreshPrices() {
+            try {
+                const response = await fetch("/api/prices");
+                const data = await response.json();
+                window.latestPrices = data;
+
+                document.querySelectorAll("[data-price]").forEach(function (el) {
+                    const c = data[el.dataset.price];
+                    if (c) el.textContent = formatPrice(c.price);
+                });
+                document.querySelectorAll("[data-change]").forEach(function (el) {
+                    const c = data[el.dataset.change];
+                    if (c) {
+                        const v = c.change_24h;
+                        el.textContent = (v >= 0 ? "+" : "") + v.toFixed(2) + "%";
+                        el.classList.remove("green", "red");
+                        el.classList.add(v >= 0 ? "green" : "red");
+                    }
+                });
+
+                if (typeof onPrices === "function") onPrices(data);
+            } catch (error) {
+                console.log("Price refresh failed", error);
+            }
+        }
+        setInterval(refreshPrices, 5000);
+    </script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block title %}Profile – Paper Trader{% endblock %}
+{% block content %}
+
+<style>
+    .profile-head { display: flex; gap: 20px; align-items: center; flex-wrap: wrap; }
+    .avatar { width: 76px; height: 76px; border-radius: 50%; background: var(--blue); color: #ffffff;
+              display: flex; align-items: center; justify-content: center;
+              font-size: 32px; font-weight: bold; flex-shrink: 0; }
+    .badge { display: inline-block; padding: 4px 10px; border-radius: 20px; font-size: 13px; font-weight: bold; }
+    .badge.ok { background: #e8f8ee; color: #14532d; border: 1px solid var(--green); }
+    .badge.warn { background: #fff6e0; color: #8a5a00; border: 1px solid #f0b90b; }
+    .profile-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    .profile-grid .card { margin-bottom: 0; }
+    .field label { display: block; color: var(--muted); font-size: 13px; margin-bottom: 4px; }
+    .field input { width: 100%; margin-bottom: 14px; }
+    @media (max-width: 800px) { .profile-grid { grid-template-columns: 1fr; } }
+</style>
+
+<div class="card">
+    <div class="profile-head">
+        <div class="avatar">{{ user.username[0]|upper }}</div>
+        <div>
+            <h1 style="margin-bottom: 2px;">{{ user.full_name or user.username }}</h1>
+            <div class="muted">@{{ user.username }}{% if user.email %} · {{ user.email }}{% endif %}</div>
+            <div style="margin-top: 10px;">
+                {% if user.email_verified %}
+                    <span class="badge ok">✔ Email verified</span>
+                {% elif user.email %}
+                    <span class="badge warn">Email not verified</span>
+                    <a class="btn btn-primary btn-small" href="{{ url_for('verify') }}">Verify now</a>
+                {% else %}
+                    <span class="badge warn">No email added</span>
+                    <span class="muted">Add your email below to verify your account.</span>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="stats">
+        <div class="stat">
+            <div class="label">Total value</div>
+            <div class="value">{{ equity|money }}</div>
+        </div>
+        <div class="stat">
+            <div class="label">Trades made</div>
+            <div class="value">{{ trade_count }}</div>
+        </div>
+        <div class="stat">
+            <div class="label">Member since</div>
+            <div class="value">{{ (user.created_at or '')[:10] }}</div>
+        </div>
+    </div>
+</div>
+
+<div class="profile-grid">
+    <div class="card">
+        <h2>Edit profile</h2>
+        <form method="post" class="field">
+            <label>Full name</label>
+            <input type="text" name="full_name" value="{{ user.full_name or '' }}" maxlength="80">
+            <label>Country</label>
+            <input type="text" name="country" value="{{ user.country or '' }}" maxlength="60">
+            <label>Email</label>
+            <input type="email" name="email" value="{{ user.email or '' }}">
+            <p class="muted" style="margin-top: -6px;">If you change your email, you'll need to verify the new address.</p>
+            <button type="submit">Save changes</button>
+        </form>
+    </div>
+
+    <div class="card">
+        <h2>Change password</h2>
+        <form method="post" action="{{ url_for('change_password') }}" class="field">
+            <label>Current password</label>
+            <input type="password" name="current" required>
+            <label>New password (8+ characters)</label>
+            <input type="password" name="new" required>
+            <label>Confirm new password</label>
+            <input type="password" name="confirm" required>
+            <button type="submit">Change password</button>
+        </form>
+    </div>
+</div>
+
+{% endblock %}

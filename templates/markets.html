@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Markets – Paper Trader{% endblock %}
+{% block content %}
+
+<div class="card">
+    <h2>Markets <small class="muted">(live, updates every 5 seconds)</small></h2>
+    <div class="table-wrap">
+        <table>
+            <tr><th>Coin</th><th>Price (USD)</th><th>24h change</th><th></th></tr>
+            {% for symbol, c in prices.items() %}
+            <tr>
+                <td><a href="{{ url_for('coin', symbol=symbol) }}"><b>{{ c.name }}</b></a>
+                    <span class="muted">{{ symbol[:-4] }}</span></td>
+                <td data-price="{{ symbol }}">{{ c.price|price }}</td>
+                <td data-change="{{ symbol }}" class="{{ 'green' if c.change_24h >= 0 else 'red' }}">
+                    {{ "{:+.2f}".format(c.change_24h) }}%
+                </td>
+                <td><a class="btn btn-outline btn-small" href="{{ url_for('coin', symbol=symbol) }}">Trade</a></td>
+            </tr>
+            {% endfor %}
+        </table>
+    </div>
+    {% if not prices %}
+        <p class="red">Could not load prices. Check your internet connection and refresh.</p>
+    {% endif %}
+</div>
+
+{% endblock %}

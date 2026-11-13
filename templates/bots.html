@@ -1,0 +1,197 @@
+{% extends "base.html" %}
+{% block title %}Auto trading – Paper Trader{% endblock %}
+{% block content %}
+
+<style>
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; }
+    .form-grid label { display: block; color: var(--muted); font-size: 13px; margin-bottom: 4px; }
+    .form-grid input, .form-grid select { width: 100%; }
+    .form-actions { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 16px; }
+    .notice { background: var(--blue-light); border: 1px solid var(--blue); color: var(--blue-dark);
+              padding: 12px 14px; border-radius: 8px; margin-bottom: 20px; font-size: 14px; }
+    .badge { display: inline-block; padding: 3px 10px; border-radius: 20px; font-size: 12px; font-weight: bold; }
+    .badge.on { background: #e8f8ee; color: #14532d; border: 1px solid var(--green); }
+    .badge.off { background: #eef2f9; color: var(--muted); border: 1px solid var(--border); }
+    .inline-form { display: inline-flex; gap: 6px; align-items: center; margin-bottom: 6px; }
+    .strategy-list p { margin: 0 0 10px 0; }
+</style>
+
+<div class="notice">
+    🤖 Each bot gets its own wallet and trades it on its own, but only while this site is running on your computer.
+    Trades use real-time market prices (buys at the live ask, sells at the live bid).
+    A bot can lose part or all of the capital you give it, and no strategy guarantees profit.
+    Use <b>Test on past data</b> first and start with a small amount.
+</div>
+
+<div class="card">
+    <h2>Create a bot</h2>
+    <p class="muted">Your free cash: <b>{{ free_cash|money }}</b>. The capital you choose moves from your cash into the bot's wallet.</p>
+    <form method="post">
+        <div class="form-grid">
+            <div>
+                <label>Coin</label>
+                <select name="symbol">
+                    {% for s, n in symbols.items() %}
+                        <option value="{{ s }}">{{ n }} ({{ s[:-4] }})</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <label>Strategy</label>
+                <select name="strategy">
+                    {% for key, s in strategies.items() %}
+                        <option value="{{ key }}">{{ s.label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <label>Candle timeframe</label>
+                <select name="timeframe">
+                    {% for i in intervals %}
+                        <option value="{{ i }}" {{ 'selected' if i == '1h' else '' }}>{{ i }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <label>Capital for this bot (USD)</label>
+                <input type="number" name="capital" value="1000" min="{{ min_capital }}" step="any" required>
+            </div>
+            <div>
+                <label>Trade size (% of its money per buy)</label>
+                <input type="number" name="invest_pct" value="100" min="10" max="100" step="any">
+            </div>
+            <div>
+                <label>Stop loss % (0 = off)</label>
+                <input type="number" name="stop_loss" value="5" min="0" max="50" step="any">
+            </div>
+            <div>
+                <label>Take profit % (0 = off)</label>
+                <input type="number" name="take_profit" value="10" min="0" max="200" step="any">
+            </div>
+        </div>
+        <div class="form-actions">
+            <button type="submit" formaction="{{ url_for('bots_backtest') }}"
+                    style="background: transparent; color: var(--blue); border: 1px solid var(--blue);">
+                📊 Test on past data
+            </button>
+            <button type="submit" formaction="{{ url_for('bots_create') }}">▶ Start bot</button>
+        </div>
+        {% if not verified %}
+            <p class="muted">You need a verified email to start a bot. Open the ☰ menu → Profile.</p>
+        {% endif %}
+    </form>
+</div>
+
+<div class="card strategy-list">
+    <h2>How the strategies work</h2>
+    {% for key, s in strategies.items() %}
+        <p><b>{{ s.label }}</b><br><span class="muted">{{ s.description }}</span></p>
+    {% endfor %}
+</div>
+
+<div id="bots-live">
+
+<div class="card">
+    <h2>Your bots <small class="muted">({{ bots|length }} of {{ max_bots }}) · 🔄 live, updates every 5 seconds</small></h2>
+    {% if bots %}
+    <div class="table-wrap">
+        <table>
+            <tr>
+                <th>Bot</th><th>Status</th><th>Money</th><th>Position</th><th>Trades</th><th>Manage</th>
+            </tr>
+            {% for b in bots %}
+            <tr>
+                <td>
+                    <b>{{ b.coin }}</b><br>
+                    <span class="muted">{{ b.strategy_label }} · {{ b.timeframe }} · {{ "{:.0f}".format(b.invest_pct) }}% per buy</span><br>
+                    <span class="muted">SL {{ b.stop_loss_pct }}% · TP {{ b.take_profit_pct }}%</span><br>
+                                       {% if b.price > 0 %}<span class="muted">Live price: {{ b.price|price }}</span>{% endif %}
+                </td>
+                <td>
+                    {% if b.active %}<span class="badge on">Running</span>{% else %}<span class="badge off">Paused</span>{% endif %}
+                </td>
+                <td>
+                    Put in: {{ b.deposited|money }}<br>
+                    Worth now: <b>{{ b.value|money }}</b><br>
+                    <span class="{{ 'green' if b.profit >= 0 else 'red' }}">
+                        {{ "{:+,.2f}".format(b.profit) }} ({{ "{:+.1f}".format(b.roi) }}%)
+                    </span>
+                </td>
+                <td>
+                    {% if b.in_position %}
+                        {{ "{:.8f}".format(b.bot_qty) }} {{ b.symbol[:-4] }}<br>
+                        <span class="muted">bought at {{ b.entry_price|price }}</span><br>
+                        <span class="{{ 'green' if b.pnl_pct >= 0 else 'red' }}">{{ "{:+.2f}".format(b.pnl_pct) }}%</span>
+                    {% else %}
+                        <span class="muted">Holding cash ({{ b.cash|money }}), waiting for a signal</span>
+                    {% endif %}
+                </td>
+                <td>{{ b.trade_count }}</td>
+                <td>
+                    <form method="post" action="{{ url_for('bots_add_capital', bot_id=b.id) }}" class="inline-form">
+                        <input type="number" name="amount" min="10" step="any" placeholder="$ amount"
+                               style="width: 100px; padding: 6px;" required>
+                        <button type="submit" class="btn-small">Add capital</button>
+                    </form><br>
+                    <form method="post" action="{{ url_for('bots_toggle', bot_id=b.id) }}" class="inline-form">
+                        <button type="submit" class="btn-small">{{ 'Pause' if b.active else 'Resume' }}</button>
+                    </form>
+                    <form method="post" action="{{ url_for('bots_delete', bot_id=b.id) }}" class="inline-form"
+                          onsubmit="return confirm('Stop this bot? It will sell anything it holds and return all its money to your cash.');">
+                        <button type="submit" class="btn-small sell">Stop &amp; cash out</button>
+                    </form>
+                </td>
+            </tr>
+            {% endfor %}
+        </table>
+    </div>
+    <p class="muted">A paused bot does nothing, not even its stop loss. Use Stop &amp; cash out to get the money back.</p>
+    {% else %}
+        <p class="muted">You don't have any bots yet. Create one above.</p>
+    {% endif %}
+</div>
+
+<div class="card">
+    <h2>Activity</h2>
+    {% if logs %}
+    <div class="table-wrap">
+        <table>
+            <tr><th>Time</th><th>What happened</th></tr>
+            {% for l in logs %}
+            <tr>
+                <td style="white-space: nowrap;">{{ l.ts|datefmt }}</td>
+                <td>{{ l.message }}</td>
+            </tr>
+            {% endfor %}
+        </table>
+    </div>
+    {% else %}
+        <p class="muted">Nothing yet. When a bot buys or sells, it shows up here.</p>
+    {% endif %}
+</div>
+
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Refresh the bots list and activity every 5 seconds (not while you are typing in it)
+    setInterval(async function () {
+        if (document.hidden) return;
+        const live = document.getElementById("bots-live");
+        const active = document.activeElement;
+        if (active && live.contains(active)) return;
+
+        try {
+            const response = await fetch(window.location.href);
+            const html = await response.text();
+            const doc = new DOMParser().parseFromString(html, "text/html");
+            const fresh = doc.getElementById("bots-live");
+            if (fresh) live.innerHTML = fresh.innerHTML;
+        } catch (error) {
+            console.log("Live refresh failed", error);
+        }
+    }, 5000);
+</script>
+{% endblock %}

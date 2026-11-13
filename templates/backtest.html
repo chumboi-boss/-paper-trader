@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block title %}Backtest – Paper Trader{% endblock %}
+{% block content %}
+
+<style>
+    .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .compare .card { margin-bottom: 0; text-align: center; }
+    .compare .value { font-size: 30px; font-weight: bold; margin: 6px 0; }
+    @media (max-width: 800px) { .compare { grid-template-columns: 1fr; } }
+</style>
+
+<div class="card">
+    <h1>Backtest: {{ coin }} · {{ strategy.short }}</h1>
+    <p class="muted">
+        Starting capital ${{ "{:,.0f}".format(p.capital) }} · {{ p.timeframe }} candles ·
+        {{ "{:.0f}".format(p.invest_pct) }}% per buy · stop loss {{ p.stop_loss }}% · take profit {{ p.take_profit }}%<br>
+        Tested on the last {{ r.candles }} candles (about {{ "{:.0f}".format(r.days) }} days).
+        Includes a 0.1% fee on every buy and sell.
+    </p>
+</div>
+
+<div class="compare">
+    <div class="card">
+        <div class="muted">🤖 The bot would have turned your capital into</div>
+        <div class="value">{{ r.final_value|money }}</div>
+        <div class="{{ 'green' if r.total_profit >= 0 else 'red' }}">
+            {{ "{:+,.2f}".format(r.total_profit) }} USD ({{ "{:+.1f}".format(r.total_return) }}%)
+        </div>
+    </div>
+    <div class="card">
+        <div class="muted">💤 Just buying and holding the same capital</div>
+        <div class="value">{{ (p.capital + r.hold_profit)|money }}</div>
+        <div class="{{ 'green' if r.hold_profit >= 0 else 'red' }}">
+            {{ "{:+,.2f}".format(r.hold_profit) }} USD ({{ "{:+.1f}".format(r.hold_return) }}%)
+        </div>
+    </div>
+</div>
+
+<div class="card" style="margin-top: 20px;">
+    <div class="stats">
+        <div class="stat">
+            <div class="label">Closed trades</div>
+            <div class="value">{{ r.trade_count }}</div>
+        </div>
+        <div class="stat">
+            <div class="label">Win rate</div>
+            <div class="value">{{ "{:.0f}".format(r.win_rate) }}%</div>
+        </div>
+        <div class="stat">
+            <div class="label">Biggest drop from a peak</div>
+            <div class="value red">${{ "{:,.2f}".format(r.max_drop) }} ({{ "{:.1f}".format(r.max_drop_pct) }}%)</div>
+        </div>
+    </div>
+    {% if r.open_position %}
+        <p class="muted" style="margin-bottom: 0;">
+            The bot was still holding a position at the end (bought at {{ r.open_position.entry|price }},
+            currently {{ "{:+,.2f}".format(r.open_position.profit) }} USD). It is included in the total above.
+        </p>
+    {% endif %}
+</div>
+
+<div class="card">
+    <h2>Most recent closed trades</h2>
+    {% if r.trades %}
+    <div class="table-wrap">
+        <table>
+            <tr><th>Closed</th><th>Bought at</th><th>Sold at</th><th>Result</th><th>Why</th></tr>
+            {% for t in r.trades %}
+            <tr>
+                <td style="white-space: nowrap;">{{ t.time|datefmt }}</td>
+                <td>{{ t.entry|price }}</td>
+                <td>{{ t.exit|price }}</td>
+                <td class="{{ 'green' if t.profit >= 0 else 'red' }}">{{ "{:+,.2f}".format(t.profit) }}</td>
+                <td>{{ t.reason }}</td>
+            </tr>
+            {% endfor %}
+        </table>
+    </div>
+    {% else %}
+        <p class="muted">This strategy made no closed trades in the tested period.</p>
+    {% endif %}
+</div>
+
+<div class="card" style="background: var(--blue-light); border-color: var(--blue);">
+    <b>Read this before you trust it.</b> A backtest only shows what would have happened in the past.
+    Markets change, so a good result here does not mean future profit, and a strategy that looks good over a short
+    period can simply have been lucky. It also assumes trades happen at the candle close with no price slippage.
+</div>
+
+<div class="card">
+    <div style="display: flex; gap: 12px; flex-wrap: wrap;">
+        <form method="post" action="{{ url_for('bots_create') }}">
+            <input type="hidden" name="symbol" value="{{ p.symbol }}">
+            <input type="hidden" name="strategy" value="{{ p.strategy }}">
+            <input type="hidden" name="timeframe" value="{{ p.timeframe }}">
+            <input type="hidden" name="capital" value="{{ p.capital }}">
+            <input type="hidden" name="invest_pct" value="{{ p.invest_pct }}">
+            <input type="hidden" name="stop_loss" value="{{ p.stop_loss }}">
+            <input type="hidden" name="take_profit" value="{{ p.take_profit }}">
+            <button type="submit">▶ Start this bot with ${{ "{:,.0f}".format(p.capital) }}</button>
+        </form>
+        <a class="btn btn-outline" href="{{ url_for('bots_page') }}">← Change settings</a>
+    </div>
+</div>
+
+{% endblock %}
