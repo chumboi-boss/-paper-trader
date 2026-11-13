@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: paper-trader
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn --workers 1 --threads 4 --timeout 120 --bind 0.0.0.0:$PORT app:app
+    envVars:
+      - key: SECRET_KEY
+        generateValue: true
+      - key: RUN_BACKGROUND_JOBS
+        value: "1"
+      - key: PYTHONUNBUFFERED
+        value: "1"
+      - key: MAIL_ADDRESS
+        sync: false
+      - key: MAIL_APP_PASSWORD
+        sync: false
